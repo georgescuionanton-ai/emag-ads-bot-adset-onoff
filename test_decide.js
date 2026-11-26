@@ -2,9 +2,9 @@
 /**
  * Verifica decide() pentru orice minut, hold-ul pana la 18:30, si ca
  * cron-urile din schedule.yml (timezone Europe/Bucharest) acopera
- * doar reluarea de la 18:30 dupa un hold, chiar daca GitHub intarzie ~55 min.
- * Fara hold, cron-ul nu comuta. Nimic nu opreste anunturile dupa un program.
- * Rulare: node test_decide.js
+ * pragurile 11:00 START, 14:00 PAUSE, 18:30 START si 01:00 PAUSE,
+ * chiar daca GitHub intarzie ~55 min. Din 26 nov 2026 cron-ul aplica
+ * programul (nu sare). Rulare: node test_decide.js
  */
 'use strict';
 
@@ -39,7 +39,7 @@ const SAMPLES = [
   '2026-11-06 18:45',
   '2026-11-06 19:05',
 
-  // 16 nov incolo — 24h pornit, fara fereastra de noapte
+  // 16–25 nov — 24h pornit, fara fereastra de noapte
   '2026-11-16 07:59',
   '2026-11-16 08:00',
   '2026-11-16 10:59',
@@ -51,6 +51,21 @@ const SAMPLES = [
   '2026-11-17 12:00',
   '2026-11-17 18:00',
   '2026-11-17 18:35',
+
+  // 26 nov incolo — doar 11:00–14:00 si 18:30–01:00
+  '2026-11-25 23:59',
+  '2026-11-26 00:30',
+  '2026-11-26 00:59',
+  '2026-11-26 01:00',
+  '2026-11-26 10:59',
+  '2026-11-26 11:00',
+  '2026-11-26 13:59',
+  '2026-11-26 14:00',
+  '2026-11-26 18:29',
+  '2026-11-26 18:30',
+  '2026-11-26 23:59',
+  '2026-11-27 00:59',
+  '2026-11-27 01:00',
 
   // Margini BF si trecerea la programul nou
   '2026-11-05 14:05',
@@ -84,7 +99,8 @@ const SAMPLES = [
   '2026-11-16 00:59',
   '2026-11-16 01:00',
 
-  // Inainte de 16 nov programul vechi ramane 18:30; dupa, pornit toata ziua
+  // Inainte de 16 nov programul vechi ramane 18:30.
+  // 16–25 nov: toata ziua. Din 26 nov: doua ferestre.
   '2026-07-15 11:00',
   '2026-07-15 18:29',
   '2026-07-15 18:30',
@@ -92,11 +108,20 @@ const SAMPLES = [
   '2026-12-01 08:00',
   '2026-12-01 10:59',
   '2026-12-01 11:00',
+  '2026-12-01 13:59',
+  '2026-12-01 14:00',
+  '2026-12-01 18:29',
+  '2026-12-01 18:30',
   '2027-07-15 07:59',
   '2027-07-15 08:00',
   '2027-07-15 10:59',
   '2027-07-15 11:00',
+  '2027-07-15 13:59',
   '2027-07-15 14:00',
+  '2027-07-15 18:29',
+  '2027-07-15 18:30',
+  '2027-07-16 00:59',
+  '2027-07-16 01:00',
 ];
 
 const EXPECTED = {
@@ -127,6 +152,20 @@ const EXPECTED = {
   '2026-11-17 12:00': 'START',
   '2026-11-17 18:00': 'START',
   '2026-11-17 18:35': 'START',
+
+  '2026-11-25 23:59': 'START',
+  '2026-11-26 00:30': 'START',
+  '2026-11-26 00:59': 'START',
+  '2026-11-26 01:00': 'PAUSE',
+  '2026-11-26 10:59': 'PAUSE',
+  '2026-11-26 11:00': 'START',
+  '2026-11-26 13:59': 'START',
+  '2026-11-26 14:00': 'PAUSE',
+  '2026-11-26 18:29': 'PAUSE',
+  '2026-11-26 18:30': 'START',
+  '2026-11-26 23:59': 'START',
+  '2026-11-27 00:59': 'START',
+  '2026-11-27 01:00': 'PAUSE',
 
   '2026-11-05 14:05': 'PAUSE',
   '2026-11-05 18:30': 'START',
@@ -162,15 +201,24 @@ const EXPECTED = {
   '2026-07-15 11:00': 'PAUSE',
   '2026-07-15 18:29': 'PAUSE',
   '2026-07-15 18:30': 'START',
-  '2026-12-01 07:59': 'START',
-  '2026-12-01 08:00': 'START',
-  '2026-12-01 10:59': 'START',
+  '2026-12-01 07:59': 'PAUSE',
+  '2026-12-01 08:00': 'PAUSE',
+  '2026-12-01 10:59': 'PAUSE',
   '2026-12-01 11:00': 'START',
-  '2027-07-15 07:59': 'START',
-  '2027-07-15 08:00': 'START',
-  '2027-07-15 10:59': 'START',
+  '2026-12-01 13:59': 'START',
+  '2026-12-01 14:00': 'PAUSE',
+  '2026-12-01 18:29': 'PAUSE',
+  '2026-12-01 18:30': 'START',
+  '2027-07-15 07:59': 'PAUSE',
+  '2027-07-15 08:00': 'PAUSE',
+  '2027-07-15 10:59': 'PAUSE',
   '2027-07-15 11:00': 'START',
-  '2027-07-15 14:00': 'START',
+  '2027-07-15 13:59': 'START',
+  '2027-07-15 14:00': 'PAUSE',
+  '2027-07-15 18:29': 'PAUSE',
+  '2027-07-15 18:30': 'START',
+  '2027-07-16 00:59': 'START',
+  '2027-07-16 01:00': 'PAUSE',
 };
 
 function stamp(y, m, d, H, M) {
@@ -180,12 +228,16 @@ function stamp(y, m, d, H, M) {
 const BF_START = stamp(2026, 11, 5, 18, 30);
 const BF_END = stamp(2026, 11, 7, 1, 0);
 
-function isNewScheduleDay(y, m, d) {
+function isAllDayScheduleDay(y, m, d) {
+  return y === 2026 && m === 11 && d >= 16 && d <= 25;
+}
+
+function isSplitWindowDay(y, m, d) {
   if (y > 2026) return true;
   if (y < 2026) return false;
   if (m > 11) return true;
   if (m < 11) return false;
-  return d >= 16;
+  return d >= 26;
 }
 
 /** Specificatie independenta: acelasi program, pe orice minut, fara hold. */
@@ -198,8 +250,10 @@ function spec(y, m, d, H, M) {
     if ((mins >= 11 * 60 && mins < 14 * 60) || mins >= 19 * 60 || mins < 60) return 'START';
     return 'PAUSE';
   }
-  if (isNewScheduleDay(y, m, d)) {
-    return 'START';
+  if (isAllDayScheduleDay(y, m, d)) return 'START';
+  if (isSplitWindowDay(y, m, d)) {
+    if ((mins >= 11 * 60 && mins < 14 * 60) || mins >= 18 * 60 + 30 || mins < 60) return 'START';
+    return 'PAUSE';
   }
   if (mins >= 18 * 60 + 30 || mins < 60) return 'START';
   return 'PAUSE';
@@ -238,12 +292,31 @@ function loadSchedule() {
     crons.push(m[1]);
   }
   const expected = [
+    '12,32,42,52 0 * * *',
+    '7,18 1 * * *',
+    '17 2 * * *',
+    '22 4 * * *',
+    '47 5 * * *',
+    '17 7 * * *',
+    '42 8 * * *',
+    '17 9 * * *',
+    '12,32,42,52 10 * * *',
+    '7,18 11 * * *',
+    '17 12 * * *',
+    '12,32,42,52 13 * * *',
+    '7,18 14 * * *',
+    '22 15 * * *',
+    '17,47 16 * * *',
     '12,42,52 17 * * *',
     '8,17,27,37,48 18 * * *',
     '12,47 19 * * *',
+    '17 20 * * *',
+    '40 21 * * *',
+    '22 22 * * *',
+    '17 23 * * *',
   ];
   if (crons.join('\n') !== expected.join('\n')) {
-    throw new Error('Cron-urile nu sunt doar reluarea de la 18:30:\n' + crons.join('\n'));
+    throw new Error('Cron-urile nu acopera ferestrele 11:00 / 14:00 / 18:30 / 01:00:\n' + crons.join('\n'));
   }
   return { yml, crons };
 }
@@ -418,13 +491,16 @@ if (wrap < 5) fail('Cronurile de peste miezul noptii sunt la mai putin de 5 minu
 
 for (const s of slots) {
   if (s.h === 3) fail('Ora 03 e evitata (gaura de ora la trecerea la ora de vara): ' + s.h + ':' + s.m);
-  if (s.h < 17 || s.h > 19) fail('Cron in afara reluarii 18:30: ' + s.h + ':' + s.m);
 }
 
 // Cronurile sunt in ora locala. Pe zilele critice, decide == spec.
 const cronDates = [];
 for (let d = 1; d <= 20; d++) cronDates.push([2026, 11, d]);
-cronDates.push([2026, 1, 10], [2026, 3, 29], [2026, 7, 15], [2026, 10, 25], [2026, 12, 1], [2027, 7, 15]);
+cronDates.push(
+  [2026, 1, 10], [2026, 3, 29], [2026, 7, 15], [2026, 10, 25],
+  [2026, 11, 26], [2026, 11, 27], [2026, 11, 30],
+  [2026, 12, 1], [2027, 7, 15], [2027, 7, 16]
+);
 for (const [y, m, d] of cronDates) {
   for (const slot of slots) {
     const label = labelOf(y, m, d, slot.h, slot.m);
@@ -480,10 +556,19 @@ function assertLocalDelayCoverage(name, y, m, d, H, M, maxLateMin, holdDate) {
 }
 
 const MAX_LATE = 20;
+assertLocalDelayCoverage('11:00 START 26 nov', 2026, 11, 26, 11, 0, MAX_LATE, null);
+assertLocalDelayCoverage('11:00 cu hold 26 nov', 2026, 11, 26, 11, 0, MAX_LATE, '2026-11-26');
+assertLocalDelayCoverage('14:00 PAUSE 26 nov', 2026, 11, 26, 14, 0, MAX_LATE, null);
+assertLocalDelayCoverage('18:30 START 26 nov', 2026, 11, 26, 18, 30, MAX_LATE, null);
+assertLocalDelayCoverage('18:30 cu hold 26 nov', 2026, 11, 26, 18, 30, MAX_LATE, '2026-11-26');
+assertLocalDelayCoverage('01:00 PAUSE 27 nov', 2026, 11, 27, 1, 0, MAX_LATE, null);
 assertLocalDelayCoverage('18:30 reluare 16 nov', 2026, 11, 16, 18, 30, MAX_LATE, null);
 assertLocalDelayCoverage('18:30 cu hold 16 nov', 2026, 11, 16, 18, 30, MAX_LATE, '2026-11-16');
 assertLocalDelayCoverage('18:30 START BF 5 nov', 2026, 11, 5, 18, 30, MAX_LATE, null);
+assertLocalDelayCoverage('11:00 START vara 2027', 2027, 7, 15, 11, 0, MAX_LATE, null);
+assertLocalDelayCoverage('14:00 PAUSE vara 2027', 2027, 7, 15, 14, 0, MAX_LATE, null);
 assertLocalDelayCoverage('18:30 vara 2027', 2027, 7, 15, 18, 30, MAX_LATE, '2027-07-15');
+assertLocalDelayCoverage('01:00 PAUSE vara 2027', 2027, 7, 16, 1, 0, MAX_LATE, null);
 
 // Daca GitHub sarea tot ce e inainte de 17:00 RO (cum s-a intamplat in 10–15 nov),
 // rularea de la 17:xx inca prinde fereastra, iar hold-ul tine pauza pana la 18:30.
@@ -507,18 +592,37 @@ for (const s of afternoon) {
   }
 }
 
-// Niciun cron nu opreste anunturile. Fara hold nu comuta. Cu hold, inainte
-// de 18:30 nu comuta (pauza manuala ramane); la si dupa 18:30 doar reia.
-for (const [y, m, d] of [[2026, 11, 17], [2026, 12, 1], [2027, 7, 15]]) {
+// Din 26 nov, dupa-amiaza de dinainte de 18:30 e pauza; de la 18:30 e pornit.
+for (const s of afternoon) {
+  const label = labelOf(2026, 11, 26, s.h, s.m);
+  const mins = s.h * 60 + s.m;
+  const plain = decide(bucharestParts(label));
+  const held = decide(bucharestParts(label), '2026-11-26');
+  const want = mins < 18 * 60 + 30 ? 'PAUSE' : 'START';
+  if (plain !== want) fail(label + ' fara hold ar trebui ' + want + ', este ' + plain);
+  if (mins < 18 * 60 + 30) {
+    if (held !== 'PAUSE') fail(label + ' cu hold ar trebui PAUSE, este ' + held);
+  } else if (held !== 'START') {
+    fail(label + ' cu hold, dupa 18:30, ar trebui START, este ' + held);
+  }
+}
+
+// Cron-ul aplica programul. Cu hold, inainte de 18:30 ramane PAUSE;
+// la si dupa 18:30 reia (START) si nu sare rularea.
+for (const [y, m, d] of [[2026, 11, 17], [2026, 11, 26], [2026, 12, 1], [2027, 7, 15]]) {
   for (const slot of slots) {
     const label = labelOf(y, m, d, slot.h, slot.m);
     const parts = bucharestParts(label);
     const open = resolveDispatch('AUTO', parts, null, 'schedule');
-    if (!open.skip) fail(label + ' fara hold ar comuta pe cron');
+    const exp = spec(y, m, d, slot.h, slot.m);
+    if (open.skip) fail(label + ' cron-ul nu trebuie sa sara programul');
+    if (open.action !== exp) fail(label + ' cron ' + open.action + ' != ' + exp);
     const heldRun = resolveDispatch('AUTO', parts, labelOf(y, m, d, 0, 0).slice(0, 10), 'schedule');
     const mins = slot.h * 60 + slot.m;
     if (mins < 18 * 60 + 30) {
-      if (!heldRun.skip) fail(label + ' cu hold inainte de 18:30 nu trebuie sa opreasca din cron');
+      if (heldRun.skip || heldRun.action !== 'PAUSE') {
+        fail(label + ' cu hold inainte de 18:30 trebuie PAUSE, este ' + heldRun.action + ' skip=' + heldRun.skip);
+      }
     } else if (heldRun.skip || heldRun.action !== 'START') {
       fail(label + ' cu hold la/dupa 18:30 trebuie sa reia, este ' + heldRun.action + ' skip=' + heldRun.skip);
     }
@@ -548,16 +652,20 @@ if (!matchesOffset(2027, 10, autumn2027, 3, 30, 3) || !matchesOffset(2027, 10, a
 }
 // Pragurile noastre exista si iarna, si vara, si in ziua schimbarii.
 for (const [y, m, d, off] of [
-  [2026, 11, 16, 2],
+  [2026, 11, 26, 2],
   [2027, 7, 15, 3],
   [2027, 3, spring2027, 3],
 ]) {
-  for (const [H, M] of [[8, 0], [18, 30]]) {
+  for (const [H, M] of [[11, 0], [14, 0], [18, 30]]) {
     if (!matchesOffset(y, m, d, H, M, off)) {
       fail(`${labelOf(y, m, d, H, M)} nu cade pe UTC+${off}`);
     }
   }
 }
+if (!matchesOffset(2026, 11, 26, 11, 0, 2)) fail('11:00 RO 26 nov nu e 09:00 UTC');
+if (!matchesOffset(2026, 11, 26, 14, 0, 2)) fail('14:00 RO 26 nov nu e 12:00 UTC');
+if (!matchesOffset(2026, 11, 26, 18, 30, 2)) fail('18:30 RO 26 nov nu e 16:30 UTC');
+if (!matchesOffset(2026, 11, 27, 1, 0, 2)) fail('01:00 RO 27 nov nu e 23:00 UTC');
 if (!matchesOffset(2026, 11, 17, 1, 0, 2)) fail('01:00 RO 17 nov 2026 nu e UTC+2');
 if (!matchesOffset(2027, 7, 16, 1, 0, 3)) fail('01:00 RO 16 iul 2027 nu e UTC+3');
 // In dimineata schimbarii la ora de vara, 01:00 inca e UTC+2, 08:00 e deja UTC+3.
@@ -603,21 +711,45 @@ expectDispatch('AUTO 08:00', 'AUTO', '2026-11-16 08:00', null, { action: 'START'
 expectDispatch('AUTO 11:00 inca in fereastra', 'AUTO', '2026-11-16 11:00', null, { action: 'START', persist: false });
 expectDispatch('AUTO 01:00', 'AUTO', '2026-11-17 01:00', null, { action: 'START', persist: false, skip: false });
 expectDispatch('AUTO 00:59', 'AUTO', '2026-11-17 00:59', null, { action: 'START', persist: false });
-expectDispatch('cron 01:00 fara hold nu opreste', 'AUTO', '2026-11-17 01:00', null, {
-  action: 'START', skip: true, persist: false,
+expectDispatch('cron 01:00 pe 17 nov inca pornit (24h)', 'AUTO', '2026-11-17 01:00', null, {
+  action: 'START', skip: false, persist: false,
 }, 'schedule');
-expectDispatch('cron 08:00 fara hold nu porneste', 'AUTO', '2026-11-17 08:00', null, {
-  skip: true, persist: false,
+expectDispatch('cron 11:07 pe 26 nov porneste', 'AUTO', '2026-11-26 11:07', null, {
+  action: 'START', skip: false, persist: false,
 }, 'schedule');
-expectDispatch('cron inainte de 18:30 cu hold nu comuta', 'AUTO', '2026-11-16 17:42', '2026-11-16', {
-  action: 'PAUSE', skip: true, persist: false,
+expectDispatch('cron 14:07 pe 26 nov opreste', 'AUTO', '2026-11-26 14:07', null, {
+  action: 'PAUSE', skip: false, persist: false,
 }, 'schedule');
-expectDispatch('cron 18:30 cu hold reia', 'AUTO', '2026-11-16 18:37', '2026-11-16', {
+expectDispatch('cron 18:17 pe 26 nov inca oprit', 'AUTO', '2026-11-26 18:17', null, {
+  action: 'PAUSE', skip: false, persist: false,
+}, 'schedule');
+expectDispatch('cron 18:37 pe 26 nov porneste', 'AUTO', '2026-11-26 18:37', null, {
+  action: 'START', skip: false, persist: false,
+}, 'schedule');
+expectDispatch('cron 01:07 pe 27 nov opreste', 'AUTO', '2026-11-27 01:07', null, {
+  action: 'PAUSE', skip: false, persist: false,
+}, 'schedule');
+expectDispatch('cron inainte de 18:30 cu hold tine pauza', 'AUTO', '2026-11-26 17:42', '2026-11-26', {
+  action: 'PAUSE', skip: false, persist: false,
+}, 'schedule');
+expectDispatch('cron 18:30 cu hold reia', 'AUTO', '2026-11-26 18:37', '2026-11-26', {
   action: 'START', skip: false, persist: true, storedHoldDate: null,
 }, 'schedule');
-expectDispatch('cron 19:12 fara hold nu porneste', 'AUTO', '2026-11-16 19:12', null, {
-  skip: true,
+expectDispatch('cron 19:12 fara hold porneste', 'AUTO', '2026-11-26 19:12', null, {
+  action: 'START', skip: false,
 }, 'schedule');
+expectDispatch('26 nov 14:00 e pauza', 'AUTO', '2026-11-26 14:00', null, {
+  action: 'PAUSE', persist: false, skip: false,
+});
+expectDispatch('26 nov 11:00 e pornit', 'AUTO', '2026-11-26 11:00', null, {
+  action: 'START', persist: false, skip: false,
+});
+expectDispatch('hold tine dimineata de 26 nov', 'AUTO', '2026-11-26 11:30', '2026-11-26', {
+  action: 'PAUSE', persist: false,
+});
+expectDispatch('hold expira 18:30 pe 26 nov', 'AUTO', '2026-11-26 18:30', '2026-11-26', {
+  action: 'START', persist: true, persistRequired: false, storedHoldDate: null, skip: false,
+});
 expectDispatch('hold tine 14:00', 'AUTO', '2026-11-16 14:00', '2026-11-16', {
   action: 'PAUSE', persist: false, persistRequired: false,
 });
@@ -744,11 +876,14 @@ expectRun('script PAUSE nu scrie', {
 expectRun('script dupa 18:30 nu tine', {
   MODE: 'PAUSE_UNTIL_EVENING', WHEN: '2026-11-16 19:00', HOLD_JSON: 'none',
 }, { action: 'PAUSE', persist: 'false', skip: 'false' }, undefined);
-expectRun('script cron fara hold nu comuta', {
-  MODE: 'AUTO', WHEN: '2026-11-17 01:00', HOLD_JSON: 'none', EVENT: 'schedule',
-}, { action: 'START', persist: 'false', skip: 'true' }, undefined);
+expectRun('script cron 14:07 pe 26 nov opreste', {
+  MODE: 'AUTO', WHEN: '2026-11-26 14:07', HOLD_JSON: 'none', EVENT: 'schedule',
+}, { action: 'PAUSE', persist: 'false', skip: 'false' }, undefined);
+expectRun('script cron 18:37 pe 26 nov porneste', {
+  MODE: 'AUTO', WHEN: '2026-11-26 18:37', HOLD_JSON: 'none', EVENT: 'schedule',
+}, { action: 'START', persist: 'false', skip: 'false' }, undefined);
 expectRun('script cron 18:37 reia hold', {
-  MODE: 'AUTO', WHEN: '2026-11-16 18:37', HOLD_JSON: holdToday, EVENT: 'schedule',
+  MODE: 'AUTO', WHEN: '2026-11-26 18:37', HOLD_JSON: JSON.stringify({ holdDate: '2026-11-26', until: '18:30', timezone: 'Europe/Bucharest' }), EVENT: 'schedule',
 }, { action: 'START', persist: 'true', persist_required: 'false', skip: 'false' }, null);
 
 const badMode = runPersist({ MODE: 'NOPE', WHEN: '2026-11-16 12:00', HOLD_JSON: 'none' });
@@ -768,10 +903,10 @@ if (!yml.includes('name: emag-hold')) fail('artifactul de hold lipseste');
 if (!yml.includes('actions: write')) fail('workflow-ul nu cere actions: write');
 if (!yml.includes('node persist_hold.js')) fail('workflow-ul nu ruleaza persist_hold.js');
 if (yml.includes('emag_toggle.js ${{ inputs.action }}')) fail('inputs.action nu trebuie sa ajunga direct la toggle');
-if (!yml.includes("steps.act.outputs.skip != 'true'")) fail('cron-ul fara hold tot ar comuta anunturile');
-if (yml.includes("cron: '7,18 1 * * *'") || yml.includes("cron: '7,18 8 * * *'")) {
-  fail('cron-ul de STOP 01:00 sau START 08:00 inca exista');
-}
+if (!yml.includes("steps.act.outputs.skip != 'true'")) fail('workflow-ul nu respecta skip');
+if (yml.includes("cron: '7,18 8 * * *'")) fail('cron de START la 08:00 nu face parte din program');
+if (!yml.includes("cron: '7,18 1 * * *'")) fail('lipseste cron-ul de PAUSE de la 01:00');
+if (!yml.includes("cron: '7,18 14 * * *'")) fail('lipseste cron-ul de PAUSE de la 14:00');
 
 console.log('\nCron Europe/Bucharest → UTC (zi de referinta):');
 const winter = [2026, 11, 16];
