@@ -8,10 +8,12 @@
  * Aceeasi fereastra intoarce mereu aceeasi actiune, deci o rulare intarziata
  * sau repetata este idempotenta: nu inverseaza starea.
  *
- * Din 2026-11-26 (inclusiv), in fiecare zi:
- *   START in [11:00, 14:00) si [18:30, 01:00); PAUSE in rest.
+ * Din 2026-11-27 (inclusiv), in fiecare zi:
+ *   START doar in [18:30, 01:00); PAUSE in rest.
  *   01:00 opreste. 00:00–00:59 raman pornite (fereastra de seara).
+ *   Nu exista fereastra de dimineata.
  *
+ * 2026-11-26 (doar ziua aceea): START in [11:00, 14:00) si [18:30, 01:00).
  * 2026-11-16..25 raman pornite toata ziua (programul de atunci).
  *
  * Hold de buget (PAUSE_UNTIL_EVENING): daca holdDate este ziua curenta din
@@ -44,7 +46,7 @@ const EVENING_RESUME_MIN = 18 * 60 + 30; // hold-ul de buget expira la 18:30; de
 const WIDE_AM_START_MIN = 11 * 60;
 const WIDE_AM_END_MIN = 14 * 60;
 const WIDE_PM_START_MIN = 19 * 60;
-// Din 26 nov 2026: [11:00, 14:00) si [18:30, 01:00)
+// Doar 26 nov 2026: [11:00, 14:00) si [18:30, 01:00)
 const SPLIT_AM_START_MIN = 11 * 60;
 const SPLIT_AM_END_MIN = 14 * 60;
 const PAUSE_AT_MIN = 1 * 60;            // [00:00, 01:00) inca pornit; 01:00 opreste
@@ -86,13 +88,9 @@ function isAllDayScheduleDay(y, m, d) {
   return y === 2026 && m === 11 && d >= 16 && d <= 25;
 }
 
-/** Din 26 nov 2026: doua ferestre, 11:00–14:00 si 18:30–01:00. */
+/** Doar 26 nov 2026: 11:00–14:00 si 18:30–01:00. */
 function isSplitWindowDay(y, m, d) {
-  if (y > 2026) return true;
-  if (y < 2026) return false;
-  if (m > 11) return true;
-  if (m < 11) return false;
-  return d >= 26;
+  return y === 2026 && m === 11 && d === 26;
 }
 
 function isBlackFriday(p) {

@@ -2,9 +2,9 @@
 /**
  * Verifica decide() pentru orice minut, hold-ul pana la 18:30, si ca
  * cron-urile din schedule.yml (timezone Europe/Bucharest) acopera
- * pragurile 11:00 START, 14:00 PAUSE, 18:30 START si 01:00 PAUSE,
- * chiar daca GitHub intarzie ~55 min. Din 26 nov 2026 cron-ul aplica
- * programul (nu sare). Rulare: node test_decide.js
+ * pragurile 18:30 START si 01:00 PAUSE, chiar daca GitHub intarzie ~55 min.
+ * Din 27 nov 2026 nu exista fereastra de dimineata si nici cron la 11:00.
+ * Cron-ul aplica programul (nu sare). Rulare: node test_decide.js
  */
 'use strict';
 
@@ -52,7 +52,7 @@ const SAMPLES = [
   '2026-11-17 18:00',
   '2026-11-17 18:35',
 
-  // 26 nov incolo — doar 11:00–14:00 si 18:30–01:00
+  // 26 nov — 11:00–14:00 si 18:30–01:00. Din 27 nov doar 18:30–01:00.
   '2026-11-25 23:59',
   '2026-11-26 00:30',
   '2026-11-26 00:59',
@@ -66,6 +66,12 @@ const SAMPLES = [
   '2026-11-26 23:59',
   '2026-11-27 00:59',
   '2026-11-27 01:00',
+  '2026-11-27 10:59',
+  '2026-11-27 11:00',
+  '2026-11-27 13:59',
+  '2026-11-27 14:00',
+  '2026-11-27 18:29',
+  '2026-11-27 18:30',
 
   // Margini BF si trecerea la programul nou
   '2026-11-05 14:05',
@@ -100,7 +106,7 @@ const SAMPLES = [
   '2026-11-16 01:00',
 
   // Inainte de 16 nov programul vechi ramane 18:30.
-  // 16–25 nov: toata ziua. Din 26 nov: doua ferestre.
+  // 16–25 nov: toata ziua. 26 nov: doua ferestre. Din 27 nov: doar seara.
   '2026-07-15 11:00',
   '2026-07-15 18:29',
   '2026-07-15 18:30',
@@ -166,6 +172,12 @@ const EXPECTED = {
   '2026-11-26 23:59': 'START',
   '2026-11-27 00:59': 'START',
   '2026-11-27 01:00': 'PAUSE',
+  '2026-11-27 10:59': 'PAUSE',
+  '2026-11-27 11:00': 'PAUSE',
+  '2026-11-27 13:59': 'PAUSE',
+  '2026-11-27 14:00': 'PAUSE',
+  '2026-11-27 18:29': 'PAUSE',
+  '2026-11-27 18:30': 'START',
 
   '2026-11-05 14:05': 'PAUSE',
   '2026-11-05 18:30': 'START',
@@ -204,16 +216,16 @@ const EXPECTED = {
   '2026-12-01 07:59': 'PAUSE',
   '2026-12-01 08:00': 'PAUSE',
   '2026-12-01 10:59': 'PAUSE',
-  '2026-12-01 11:00': 'START',
-  '2026-12-01 13:59': 'START',
+  '2026-12-01 11:00': 'PAUSE',
+  '2026-12-01 13:59': 'PAUSE',
   '2026-12-01 14:00': 'PAUSE',
   '2026-12-01 18:29': 'PAUSE',
   '2026-12-01 18:30': 'START',
   '2027-07-15 07:59': 'PAUSE',
   '2027-07-15 08:00': 'PAUSE',
   '2027-07-15 10:59': 'PAUSE',
-  '2027-07-15 11:00': 'START',
-  '2027-07-15 13:59': 'START',
+  '2027-07-15 11:00': 'PAUSE',
+  '2027-07-15 13:59': 'PAUSE',
   '2027-07-15 14:00': 'PAUSE',
   '2027-07-15 18:29': 'PAUSE',
   '2027-07-15 18:30': 'START',
@@ -233,11 +245,7 @@ function isAllDayScheduleDay(y, m, d) {
 }
 
 function isSplitWindowDay(y, m, d) {
-  if (y > 2026) return true;
-  if (y < 2026) return false;
-  if (m > 11) return true;
-  if (m < 11) return false;
-  return d >= 26;
+  return y === 2026 && m === 11 && d === 26;
 }
 
 /** Specificatie independenta: acelasi program, pe orice minut, fara hold. */
@@ -300,13 +308,6 @@ function loadSchedule() {
     '17 7 * * *',
     '42 8 * * *',
     '17 9 * * *',
-    '12,32,42,52 10 * * *',
-    '7,18 11 * * *',
-    '17 12 * * *',
-    '12,32,42,52 13 * * *',
-    '7,18 14 * * *',
-    '22 15 * * *',
-    '17,47 16 * * *',
     '12,42,52 17 * * *',
     '8,17,27,37,48 18 * * *',
     '12,47 19 * * *',
@@ -316,7 +317,7 @@ function loadSchedule() {
     '17 23 * * *',
   ];
   if (crons.join('\n') !== expected.join('\n')) {
-    throw new Error('Cron-urile nu acopera ferestrele 11:00 / 14:00 / 18:30 / 01:00:\n' + crons.join('\n'));
+    throw new Error('Cron-urile nu sunt doar 01:00 PAUSE si 18:30 START:\n' + crons.join('\n'));
   }
   return { yml, crons };
 }
@@ -491,6 +492,13 @@ if (wrap < 5) fail('Cronurile de peste miezul noptii sunt la mai putin de 5 minu
 
 for (const s of slots) {
   if (s.h === 3) fail('Ora 03 e evitata (gaura de ora la trecerea la ora de vara): ' + s.h + ':' + s.m);
+  if (s.h >= 10 && s.h <= 16) fail('Cron de dimineata inca exista: ' + s.h + ':' + s.m);
+  const mins = s.h * 60 + s.m;
+  const evening = mins >= 18 * 60 + 30 || mins < 60;
+  const label = labelOf(2026, 11, 27, s.h, s.m);
+  const got = decide(bucharestParts(label));
+  const want = evening ? 'START' : 'PAUSE';
+  if (got !== want) fail(label + ' → ' + got + ' (asteptat ' + want + ')');
 }
 
 // Cronurile sunt in ora locala. Pe zilele critice, decide == spec.
@@ -556,17 +564,14 @@ function assertLocalDelayCoverage(name, y, m, d, H, M, maxLateMin, holdDate) {
 }
 
 const MAX_LATE = 20;
-assertLocalDelayCoverage('11:00 START 26 nov', 2026, 11, 26, 11, 0, MAX_LATE, null);
-assertLocalDelayCoverage('11:00 cu hold 26 nov', 2026, 11, 26, 11, 0, MAX_LATE, '2026-11-26');
-assertLocalDelayCoverage('14:00 PAUSE 26 nov', 2026, 11, 26, 14, 0, MAX_LATE, null);
 assertLocalDelayCoverage('18:30 START 26 nov', 2026, 11, 26, 18, 30, MAX_LATE, null);
 assertLocalDelayCoverage('18:30 cu hold 26 nov', 2026, 11, 26, 18, 30, MAX_LATE, '2026-11-26');
 assertLocalDelayCoverage('01:00 PAUSE 27 nov', 2026, 11, 27, 1, 0, MAX_LATE, null);
 assertLocalDelayCoverage('18:30 reluare 16 nov', 2026, 11, 16, 18, 30, MAX_LATE, null);
 assertLocalDelayCoverage('18:30 cu hold 16 nov', 2026, 11, 16, 18, 30, MAX_LATE, '2026-11-16');
 assertLocalDelayCoverage('18:30 START BF 5 nov', 2026, 11, 5, 18, 30, MAX_LATE, null);
-assertLocalDelayCoverage('11:00 START vara 2027', 2027, 7, 15, 11, 0, MAX_LATE, null);
-assertLocalDelayCoverage('14:00 PAUSE vara 2027', 2027, 7, 15, 14, 0, MAX_LATE, null);
+assertLocalDelayCoverage('18:30 START 27 nov', 2026, 11, 27, 18, 30, MAX_LATE, null);
+assertLocalDelayCoverage('18:30 cu hold 27 nov', 2026, 11, 27, 18, 30, MAX_LATE, '2026-11-27');
 assertLocalDelayCoverage('18:30 vara 2027', 2027, 7, 15, 18, 30, MAX_LATE, '2027-07-15');
 assertLocalDelayCoverage('01:00 PAUSE vara 2027', 2027, 7, 16, 1, 0, MAX_LATE, null);
 
@@ -609,7 +614,7 @@ for (const s of afternoon) {
 
 // Cron-ul aplica programul. Cu hold, inainte de 18:30 ramane PAUSE;
 // la si dupa 18:30 reia (START) si nu sare rularea.
-for (const [y, m, d] of [[2026, 11, 17], [2026, 11, 26], [2026, 12, 1], [2027, 7, 15]]) {
+for (const [y, m, d] of [[2026, 11, 17], [2026, 11, 26], [2026, 11, 27], [2026, 12, 1], [2027, 7, 15]]) {
   for (const slot of slots) {
     const label = labelOf(y, m, d, slot.h, slot.m);
     const parts = bucharestParts(label);
@@ -729,6 +734,18 @@ expectDispatch('cron 18:37 pe 26 nov porneste', 'AUTO', '2026-11-26 18:37', null
 expectDispatch('cron 01:07 pe 27 nov opreste', 'AUTO', '2026-11-27 01:07', null, {
   action: 'PAUSE', skip: false, persist: false,
 }, 'schedule');
+expectDispatch('cron 11:07 pe 27 nov nu porneste', 'AUTO', '2026-11-27 11:07', null, {
+  action: 'PAUSE', skip: false, persist: false,
+}, 'schedule');
+expectDispatch('27 nov 11:00 e pauza', 'AUTO', '2026-11-27 11:00', null, {
+  action: 'PAUSE', persist: false, skip: false,
+});
+expectDispatch('27 nov 14:00 e pauza', 'AUTO', '2026-11-27 14:00', null, {
+  action: 'PAUSE', persist: false, skip: false,
+});
+expectDispatch('27 nov 18:30 porneste', 'AUTO', '2026-11-27 18:30', null, {
+  action: 'START', persist: false, skip: false,
+});
 expectDispatch('cron inainte de 18:30 cu hold tine pauza', 'AUTO', '2026-11-26 17:42', '2026-11-26', {
   action: 'PAUSE', skip: false, persist: false,
 }, 'schedule');
@@ -876,6 +893,9 @@ expectRun('script PAUSE nu scrie', {
 expectRun('script dupa 18:30 nu tine', {
   MODE: 'PAUSE_UNTIL_EVENING', WHEN: '2026-11-16 19:00', HOLD_JSON: 'none',
 }, { action: 'PAUSE', persist: 'false', skip: 'false' }, undefined);
+expectRun('script cron 11:00 pe 27 nov nu porneste', {
+  MODE: 'AUTO', WHEN: '2026-11-27 11:00', HOLD_JSON: 'none', EVENT: 'schedule',
+}, { action: 'PAUSE', persist: 'false', skip: 'false' }, undefined);
 expectRun('script cron 14:07 pe 26 nov opreste', {
   MODE: 'AUTO', WHEN: '2026-11-26 14:07', HOLD_JSON: 'none', EVENT: 'schedule',
 }, { action: 'PAUSE', persist: 'false', skip: 'false' }, undefined);
@@ -906,7 +926,17 @@ if (yml.includes('emag_toggle.js ${{ inputs.action }}')) fail('inputs.action nu 
 if (!yml.includes("steps.act.outputs.skip != 'true'")) fail('workflow-ul nu respecta skip');
 if (yml.includes("cron: '7,18 8 * * *'")) fail('cron de START la 08:00 nu face parte din program');
 if (!yml.includes("cron: '7,18 1 * * *'")) fail('lipseste cron-ul de PAUSE de la 01:00');
-if (!yml.includes("cron: '7,18 14 * * *'")) fail('lipseste cron-ul de PAUSE de la 14:00');
+if (yml.includes("cron: '7,18 11 * * *'") || yml.includes("cron: '12,32,42,52 10 * * *'") || yml.includes("cron: '17 12 * * *'")) {
+  fail('cron-ul de START de dimineata inca exista');
+}
+if (yml.includes("cron: '7,18 14 * * *'") || yml.includes("cron: '12,32,42,52 13 * * *'")) {
+  fail('cron-ul de PAUSE de la 14:00 inca exista');
+}
+const onBlock = yml.split(/^jobs:/m)[0];
+if (/^\s*push:/m.test(onBlock)) fail('schedule.yml nu trebuie sa porneasca la push');
+const testYml = fs.readFileSync(path.join(__dirname, '.github/workflows/test.yml'), 'utf8');
+if (testYml.includes('emag_toggle')) fail('testul de pe push ar porni anunturile');
+if (!/node test_decide\.js/.test(testYml)) fail('push-ul nu mai ruleaza doar test_decide.js');
 
 console.log('\nCron Europe/Bucharest → UTC (zi de referinta):');
 const winter = [2026, 11, 16];
