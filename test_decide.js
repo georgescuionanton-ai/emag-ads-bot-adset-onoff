@@ -301,8 +301,8 @@ function loadSchedule() {
   }
   const expected = [
     '12,32,42,52 0 * * *',
-    '7,18 1 * * *',
-    '17 2 * * *',
+    '7,18,33,48 1 * * *',
+    '17,40 2 * * *',
     '22 4 * * *',
     '47 5 * * *',
     '17 7 * * *',
@@ -925,7 +925,7 @@ if (!yml.includes('node persist_hold.js')) fail('workflow-ul nu ruleaza persist_
 if (yml.includes('emag_toggle.js ${{ inputs.action }}')) fail('inputs.action nu trebuie sa ajunga direct la toggle');
 if (!yml.includes("steps.act.outputs.skip != 'true'")) fail('workflow-ul nu respecta skip');
 if (yml.includes("cron: '7,18 8 * * *'")) fail('cron de START la 08:00 nu face parte din program');
-if (!yml.includes("cron: '7,18 1 * * *'")) fail('lipseste cron-ul de PAUSE de la 01:00');
+if (!yml.includes("cron: '7,18,33,48 1 * * *'")) fail('lipseste cron-ul de PAUSE de la 01:00');
 if (yml.includes("cron: '7,18 11 * * *'") || yml.includes("cron: '12,32,42,52 10 * * *'") || yml.includes("cron: '17 12 * * *'")) {
   fail('cron-ul de START de dimineata inca exista');
 }

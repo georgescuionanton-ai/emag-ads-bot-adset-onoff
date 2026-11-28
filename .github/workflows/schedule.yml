@@ -17,6 +17,13 @@ name: eMAG Ads Auto Scheduler
 # rezervele pentru START-ul de la 18:30. Un hold de buget blocheaza
 # repornirea pana la 18:30.
 #
+# GitHub poate sa nu porneasca deloc un cron (s-a intamplat pe 28 nov 2026:
+# dupa 18:15 nu a mai aparut nicio rulare, desi 18:27–20:17 erau programate).
+# Decizia nu e de vina: o rulare care porneste aplica ora reala. Rezervele
+# de dupa 01:00 (01:33, 01:48, 02:40) prind pauza daca 01:07 si 01:18 sunt
+# sarite. Pentru START, rezervele tarzii sunt 21:40, 22:22 si 23:17; un
+# grup cazut intre 18:30 si 21:00 nu e acoperit decat de acele ore.
+#
 # START (manual sau din program) porneste doar allowlist-ul din targets.js.
 # "Imprimante others" si "Cartus_*" nu se pornesc niciodata. PAUSE le poate opri.
 #
@@ -49,9 +56,9 @@ on:
     # --- 01:00 RO PAUSE, apoi OFF pana la 18:30 ---
     - cron: '12,32,42,52 0 * * *'
       timezone: 'Europe/Bucharest'
-    - cron: '7,18 1 * * *'
+    - cron: '7,18,33,48 1 * * *'
       timezone: 'Europe/Bucharest'
-    - cron: '17 2 * * *'
+    - cron: '17,40 2 * * *'
       timezone: 'Europe/Bucharest'
     - cron: '22 4 * * *'
       timezone: 'Europe/Bucharest'
