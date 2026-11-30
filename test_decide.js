@@ -239,6 +239,10 @@ function stamp(y, m, d, H, M) {
 
 const BF_START = stamp(2026, 11, 5, 18, 30);
 const BF_END = stamp(2026, 11, 7, 1, 0);
+const HOLIDAY_PAUSES = [
+  [stamp(2026, 12, 21, 1, 0), stamp(2026, 12, 27, 18, 30)],
+  [stamp(2027, 1, 1, 1, 0), stamp(2027, 1, 5, 18, 30)],
+];
 
 function isAllDayScheduleDay(y, m, d) {
   return y === 2026 && m === 11 && d >= 16 && d <= 25;
@@ -252,6 +256,7 @@ function isSplitWindowDay(y, m, d) {
 function spec(y, m, d, H, M) {
   const ts = stamp(y, m, d, H, M);
   if (ts >= BF_START && ts < BF_END) return 'START';
+  if (HOLIDAY_PAUSES.some(([from, to]) => ts >= from && ts < to)) return 'PAUSE';
   const mins = H * 60 + M;
   const wide = y === 2026 && m === 11 && ((d >= 2 && d <= 5) || (d >= 7 && d <= 15));
   if (wide) {
@@ -384,6 +389,14 @@ sweepDays.push(
   [2026, 7, 15],
   [2026, 10, 25],
   [2026, 12, 1],
+  [2026, 12, 20],
+  [2026, 12, 21],
+  [2026, 12, 26],
+  [2026, 12, 27],
+  [2026, 12, 31],
+  [2027, 1, 1],
+  [2027, 1, 4],
+  [2027, 1, 5],
   [2027, 1, 15],
   [2027, 3, 28],
   [2027, 7, 15]
@@ -400,6 +413,42 @@ for (const [y, m, d] of sweepDays) {
   }
 }
 console.log(`\nSweep minute: ${swept} verificari.`);
+
+const holidayTable = [
+  ['2026-12-20 19:00', 'START'],
+  ['2026-12-20 01:30', 'PAUSE'],
+  ['2026-12-21 00:59', 'START'],
+  ['2026-12-21 01:00', 'PAUSE'],
+  ['2026-12-21 19:00', 'PAUSE'],
+  ['2026-12-21 01:30', 'PAUSE'],
+  ['2026-12-26 19:00', 'PAUSE'],
+  ['2026-12-26 01:30', 'PAUSE'],
+  ['2026-12-27 01:30', 'PAUSE'],
+  ['2026-12-27 18:29', 'PAUSE'],
+  ['2026-12-27 18:30', 'START'],
+  ['2026-12-27 19:00', 'START'],
+  ['2026-12-31 01:30', 'PAUSE'],
+  ['2026-12-31 19:00', 'START'],
+  ['2026-12-31 23:59', 'START'],
+  ['2027-01-01 00:59', 'START'],
+  ['2027-01-01 01:00', 'PAUSE'],
+  ['2027-01-01 01:30', 'PAUSE'],
+  ['2027-01-01 19:00', 'PAUSE'],
+  ['2027-01-04 01:30', 'PAUSE'],
+  ['2027-01-04 19:00', 'PAUSE'],
+  ['2027-01-04 23:59', 'PAUSE'],
+  ['2027-01-05 00:00', 'PAUSE'],
+  ['2027-01-05 01:30', 'PAUSE'],
+  ['2027-01-05 18:29', 'PAUSE'],
+  ['2027-01-05 18:30', 'START'],
+  ['2027-01-05 19:00', 'START'],
+];
+for (const [label, exp] of holidayTable) {
+  const got = decide(bucharestParts(label));
+  if (got !== exp) fail('sarbatoare ' + label + ' → ' + got + ' (asteptat ' + exp + ')');
+}
+const nov30 = resolveDispatch('AUTO', bucharestParts('2026-11-30 18:08'), null, 'schedule');
+if (!nov30.skip) fail('skip-ul de pe 30 nov 18:08 a disparut');
 
 // Hold: inainte de 18:30 in ziua hold-ului forteaza PAUSE, mai putin in BF.
 const holdSweep = [

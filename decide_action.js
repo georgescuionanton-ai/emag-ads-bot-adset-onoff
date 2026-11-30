@@ -16,6 +16,12 @@
  * 2026-11-26 (doar ziua aceea): START in [11:00, 14:00) si [18:30, 01:00).
  * 2026-11-16..25 raman pornite toata ziua (programul de atunci).
  *
+ * Sarbatori, AUTO mereu PAUSE (fara START):
+ *   [2026-12-21 01:00, 2026-12-27 18:30)
+ *   [2027-01-01 01:00, 2027-01-05 18:30)
+ *   27–31 dec seara e normal. 31 dec 18:30 porneste si 1 ian 01:00 opreste.
+ *   Programul normal revine la 18:30 pe 5 ian 2027.
+ *
  * Hold de buget (PAUSE_UNTIL_EVENING): daca holdDate este ziua curenta din
  * Bucuresti si ora este inainte de 18:30, rezultatul este PAUSE chiar daca
  * programul ar fi START. La 18:30 hold-ul expira si programul reia (START
@@ -61,6 +67,11 @@ const WIDE_RANGES = [
 
 const BF_START = stamp(2026, 11, 5, 18, 30);
 const BF_END = stamp(2026, 11, 7, 1, 0);
+// Sarbatori: mereu PAUSE. Capetele de seara (18:30) sunt exclusive.
+const HOLIDAY_PAUSES = [
+  [stamp(2026, 12, 21, 1, 0), stamp(2026, 12, 27, 18, 30)],
+  [stamp(2027, 1, 1, 1, 0), stamp(2027, 1, 5, 18, 30)],
+];
 
 // Pentru alta ora in weekend, decomenteaza:
 // const WEEKEND_START_MIN = 17 * 60; // 17:00 sambata/duminica
@@ -101,6 +112,11 @@ function isBlackFriday(p) {
     && stamp(p.year, p.month, p.day, p.hour, p.minute) < BF_END;
 }
 
+function isHolidayPause(p) {
+  const ts = stamp(p.year, p.month, p.day, p.hour, p.minute);
+  return HOLIDAY_PAUSES.some(([from, to]) => ts >= from && ts < to);
+}
+
 /**
  * Actiunea din program, fara hold.
  * @returns {'START'|'PAUSE'}
@@ -110,6 +126,7 @@ function scheduleAction(p) {
   const NOW = minutesOf(p);
 
   if (isBlackFriday(p)) return 'START';
+  if (isHolidayPause(p)) return 'PAUSE';
 
   const weekendOverride = WEEKEND_START_MIN != null && D >= 6;
 
