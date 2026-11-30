@@ -746,6 +746,33 @@ expectDispatch('27 nov 14:00 e pauza', 'AUTO', '2026-11-27 14:00', null, {
 expectDispatch('27 nov 18:30 porneste', 'AUTO', '2026-11-27 18:30', null, {
   action: 'START', persist: false, skip: false,
 });
+expectDispatch('cron 18:08 pe 30 nov nu comuta', 'AUTO', '2026-11-30 18:08', null, {
+  action: 'PAUSE', skip: true, persist: false, persistRequired: false,
+}, 'schedule');
+expectDispatch('cron 00:30 pe 30 nov nu comuta', 'AUTO', '2026-11-30 00:30', null, {
+  action: 'START', skip: true, persist: false,
+}, 'schedule');
+expectDispatch('cron 01:07 pe 30 nov nu comuta', 'AUTO', '2026-11-30 01:07', null, {
+  action: 'PAUSE', skip: true, persist: false,
+}, 'schedule');
+expectDispatch('cron 18:29 pe 30 nov nu comuta', 'AUTO', '2026-11-30 18:29', null, {
+  skip: true, persist: false,
+}, 'schedule');
+expectDispatch('cron 18:30 pe 30 nov porneste', 'AUTO', '2026-11-30 18:30', null, {
+  action: 'START', skip: false, persist: false,
+}, 'schedule');
+expectDispatch('cron 18:37 pe 30 nov porneste', 'AUTO', '2026-11-30 18:37', null, {
+  action: 'START', skip: false,
+}, 'schedule');
+expectDispatch('dispatch 18:08 pe 30 nov inca decide', 'AUTO', '2026-11-30 18:08', null, {
+  action: 'PAUSE', skip: false,
+});
+expectDispatch('cron 01:07 pe 1 dec opreste', 'AUTO', '2026-12-01 01:07', null, {
+  action: 'PAUSE', skip: false, persist: false,
+}, 'schedule');
+expectDispatch('cron 00:30 pe 1 dec porneste', 'AUTO', '2026-12-01 00:30', null, {
+  action: 'START', skip: false,
+}, 'schedule');
 expectDispatch('cron inainte de 18:30 cu hold tine pauza', 'AUTO', '2026-11-26 17:42', '2026-11-26', {
   action: 'PAUSE', skip: false, persist: false,
 }, 'schedule');
@@ -892,6 +919,15 @@ expectRun('script PAUSE nu scrie', {
 }, { action: 'PAUSE', persist: 'false', persist_required: 'false' }, undefined);
 expectRun('script dupa 18:30 nu tine', {
   MODE: 'PAUSE_UNTIL_EVENING', WHEN: '2026-11-16 19:00', HOLD_JSON: 'none',
+}, { action: 'PAUSE', persist: 'false', skip: 'false' }, undefined);
+expectRun('script cron 18:08 pe 30 nov nu comuta', {
+  MODE: 'AUTO', WHEN: '2026-11-30 18:08', HOLD_JSON: 'none', EVENT: 'schedule',
+}, { action: 'PAUSE', persist: 'false', skip: 'true' }, undefined);
+expectRun('script cron 18:30 pe 30 nov porneste', {
+  MODE: 'AUTO', WHEN: '2026-11-30 18:30', HOLD_JSON: 'none', EVENT: 'schedule',
+}, { action: 'START', persist: 'false', skip: 'false' }, undefined);
+expectRun('script cron 01:07 pe 1 dec opreste', {
+  MODE: 'AUTO', WHEN: '2026-12-01 01:07', HOLD_JSON: 'none', EVENT: 'schedule',
 }, { action: 'PAUSE', persist: 'false', skip: 'false' }, undefined);
 expectRun('script cron 11:00 pe 27 nov nu porneste', {
   MODE: 'AUTO', WHEN: '2026-11-27 11:00', HOLD_JSON: 'none', EVENT: 'schedule',

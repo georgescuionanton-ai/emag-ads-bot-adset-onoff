@@ -23,8 +23,11 @@
  * ziua noua. Exceptia Black Friday are prioritate fata de hold.
  *
  * Un cron (event schedule) aplica programul: START in ferestre, PAUSE in afara.
- * skip ramane false. Inainte de 18:30, un hold activ tine PAUSE, deci cron-ul
- * nu porneste anunturile. La 18:30 hold-ul expirat e sters si se porneste.
+ * Exceptie, doar 2026-11-30, [00:00, 18:30): cron-ul AUTO are skip=true si nu
+ * comuta nimic (anunturile pornite manual raman pornite). La 18:30 exceptia
+ * expira. Din 2026-12-01 programul normal, inclusiv PAUSE dupa 01:00.
+ * Inainte de 18:30, un hold activ tine PAUSE, deci cron-ul nu porneste
+ * anunturile. La 18:30 hold-ul expirat e sters si se porneste.
  *
  * Inainte de 2026-11-16 (neschimbat):
  *   Fereastra larga 2026-11-02..05 si 2026-11-07..15:
@@ -231,8 +234,18 @@ function resolveDispatch(mode, parts, holdDate, eventName) {
 
   const action = decide(parts, current);
   const stale = !!(current && (current < today || (current === today && !beforeEvening)));
-  // eventName ramane in semnatura: cron-ul si dispatch-ul manual aplica
-  // acelasi program. Hold-ul activ, inainte de 18:30, a fortat deja PAUSE.
+  // 30 nov 2026, doar cron, inainte de 18:30: nu porni si nu opri.
+  // Expira la 18:30 in aceeasi zi. 1 decembrie nu intra aici.
+  if (eventName === 'schedule' && today === '2026-11-30' && beforeEvening) {
+    return {
+      action,
+      persist: false,
+      persistRequired: false,
+      storedHoldDate: current,
+      note: '30 nov 2026, inainte de 18:30: cron-ul nu porneste si nu opreste.',
+      skip: true,
+    };
+  }
   return {
     action,
     persist: stale,
