@@ -1,5 +1,9 @@
 name: eMAG Ads Auto Scheduler
 
+# 1 si 2 dec 2026: anunturile raman pornite toata ziua. Un AUTO care ar
+# face PAUSE intre 2026-12-01 00:00 si 2026-12-03 00:59 (ora Bucuresti)
+# are skip si nu opreste. Prima pauza este 2026-12-03 01:00.
+#
 # Program din 2026-11-27, in fiecare zi, Europe/Bucharest:
 #   ON  18:30 inclusiv → 01:00 exclusiv (trece de miezul noptii)
 #   OFF 01:00 inclusiv → 18:30 exclusiv

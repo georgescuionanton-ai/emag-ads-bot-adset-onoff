@@ -31,7 +31,10 @@
  * Un cron (event schedule) aplica programul: START in ferestre, PAUSE in afara.
  * Exceptie, doar 2026-11-30, [00:00, 18:30): cron-ul AUTO are skip=true si nu
  * comuta nimic (anunturile pornite manual raman pornite). La 18:30 exceptia
- * expira. Din 2026-12-01 programul normal, inclusiv PAUSE dupa 01:00.
+ * expira.
+ * 1 si 2 dec 2026 anunturile raman pornite toata ziua. Orice AUTO care ar
+ * face PAUSE in [2026-12-01 00:00, 2026-12-03 00:59] are skip=true.
+ * Prima pauza dupa aceea este 2026-12-03 01:00. START in interval ramane.
  * Inainte de 18:30, un hold activ tine PAUSE, deci cron-ul nu porneste
  * anunturile. La 18:30 hold-ul expirat e sters si se porneste.
  *
@@ -67,6 +70,9 @@ const WIDE_RANGES = [
 
 const BF_START = stamp(2026, 11, 5, 18, 30);
 const BF_END = stamp(2026, 11, 7, 1, 0);
+// 1–2 dec 2026 pornite toata ziua: nu opri pana la 3 dec 00:59 inclusiv.
+const DEC_ON_SKIP_FROM = stamp(2026, 12, 1, 0, 0);
+const DEC_ON_SKIP_TO = stamp(2026, 12, 3, 0, 59);
 // Sarbatori: mereu PAUSE. Capetele de seara (18:30) sunt exclusive.
 const HOLIDAY_PAUSES = [
   [stamp(2026, 12, 21, 1, 0), stamp(2026, 12, 27, 18, 30)],
@@ -115,6 +121,12 @@ function isBlackFriday(p) {
 function isHolidayPause(p) {
   const ts = stamp(p.year, p.month, p.day, p.hour, p.minute);
   return HOLIDAY_PAUSES.some(([from, to]) => ts >= from && ts < to);
+}
+
+/** AUTO care ar opri in 1 dec 00:00 .. 3 dec 00:59 nu se executa. */
+function isDecOnPauseSkip(p) {
+  const ts = stamp(p.year, p.month, p.day, p.hour, p.minute);
+  return ts >= DEC_ON_SKIP_FROM && ts <= DEC_ON_SKIP_TO;
 }
 
 /**
@@ -260,6 +272,16 @@ function resolveDispatch(mode, parts, holdDate, eventName) {
       persistRequired: false,
       storedHoldDate: current,
       note: '30 nov 2026, inainte de 18:30: cron-ul nu porneste si nu opreste.',
+      skip: true,
+    };
+  }
+  if (action === 'PAUSE' && isDecOnPauseSkip(parts)) {
+    return {
+      action,
+      persist: false,
+      persistRequired: false,
+      storedHoldDate: current,
+      note: '1-2 dec 2026: anunturile raman pornite. Aceasta oprire nu se executa.',
       skip: true,
     };
   }

@@ -669,12 +669,20 @@ for (const [y, m, d] of [[2026, 11, 17], [2026, 11, 26], [2026, 11, 27], [2026, 
     const parts = bucharestParts(label);
     const open = resolveDispatch('AUTO', parts, null, 'schedule');
     const exp = spec(y, m, d, slot.h, slot.m);
-    if (open.skip) fail(label + ' cron-ul nu trebuie sa sara programul');
+    const decOn = y === 2026 && m === 12 && d === 1 && open.action === 'PAUSE';
+    if (decOn) {
+      if (!open.skip) fail(label + ' PAUSE de pe 1 dec trebuie sa sara');
+    } else if (open.skip) fail(label + ' cron-ul nu trebuie sa sara programul');
     if (open.action !== exp) fail(label + ' cron ' + open.action + ' != ' + exp);
     const heldRun = resolveDispatch('AUTO', parts, labelOf(y, m, d, 0, 0).slice(0, 10), 'schedule');
     const mins = slot.h * 60 + slot.m;
     if (mins < 18 * 60 + 30) {
-      if (heldRun.skip || heldRun.action !== 'PAUSE') {
+      const decOnHold = y === 2026 && m === 12 && d === 1;
+      if (decOnHold) {
+        if (!heldRun.skip || heldRun.action !== 'PAUSE') {
+          fail(label + ' cu hold pe 1 dec trebuie PAUSE sarit, este ' + heldRun.action + ' skip=' + heldRun.skip);
+        }
+      } else if (heldRun.skip || heldRun.action !== 'PAUSE') {
         fail(label + ' cu hold inainte de 18:30 trebuie PAUSE, este ' + heldRun.action + ' skip=' + heldRun.skip);
       }
     } else if (heldRun.skip || heldRun.action !== 'START') {
@@ -816,8 +824,29 @@ expectDispatch('cron 18:37 pe 30 nov porneste', 'AUTO', '2026-11-30 18:37', null
 expectDispatch('dispatch 18:08 pe 30 nov inca decide', 'AUTO', '2026-11-30 18:08', null, {
   action: 'PAUSE', skip: false,
 });
-expectDispatch('cron 01:07 pe 1 dec opreste', 'AUTO', '2026-12-01 01:07', null, {
+expectDispatch('cron 01:07 pe 1 dec nu opreste', 'AUTO', '2026-12-01 01:07', null, {
+  action: 'PAUSE', skip: true, persist: false,
+}, 'schedule');
+expectDispatch('cron 01:07 pe 2 dec nu opreste', 'AUTO', '2026-12-02 01:07', null, {
+  action: 'PAUSE', skip: true, persist: false,
+}, 'schedule');
+expectDispatch('cron 19:00 pe 1 dec porneste', 'AUTO', '2026-12-01 19:00', null, {
+  action: 'START', skip: false,
+}, 'schedule');
+expectDispatch('cron 00:59 pe 3 dec inca pornit', 'AUTO', '2026-12-03 00:59', null, {
+  action: 'START', skip: false,
+}, 'schedule');
+expectDispatch('cron 01:00 pe 3 dec opreste', 'AUTO', '2026-12-03 01:00', null, {
   action: 'PAUSE', skip: false, persist: false,
+}, 'schedule');
+expectDispatch('cron 01:07 pe 3 dec opreste', 'AUTO', '2026-12-03 01:07', null, {
+  action: 'PAUSE', skip: false, persist: false,
+}, 'schedule');
+expectDispatch('PAUSE manual pe 1 dec inca opreste', 'PAUSE', '2026-12-01 12:00', null, {
+  action: 'PAUSE', skip: false,
+});
+expectDispatch('sarbatoare 26 dec inca opreste', 'AUTO', '2026-12-26 19:00', null, {
+  action: 'PAUSE', skip: false,
 }, 'schedule');
 expectDispatch('cron 00:30 pe 1 dec porneste', 'AUTO', '2026-12-01 00:30', null, {
   action: 'START', skip: false,
@@ -975,8 +1004,11 @@ expectRun('script cron 18:08 pe 30 nov nu comuta', {
 expectRun('script cron 18:30 pe 30 nov porneste', {
   MODE: 'AUTO', WHEN: '2026-11-30 18:30', HOLD_JSON: 'none', EVENT: 'schedule',
 }, { action: 'START', persist: 'false', skip: 'false' }, undefined);
-expectRun('script cron 01:07 pe 1 dec opreste', {
+expectRun('script cron 01:07 pe 1 dec nu opreste', {
   MODE: 'AUTO', WHEN: '2026-12-01 01:07', HOLD_JSON: 'none', EVENT: 'schedule',
+}, { action: 'PAUSE', persist: 'false', skip: 'true' }, undefined);
+expectRun('script cron 01:07 pe 3 dec opreste', {
+  MODE: 'AUTO', WHEN: '2026-12-03 01:07', HOLD_JSON: 'none', EVENT: 'schedule',
 }, { action: 'PAUSE', persist: 'false', skip: 'false' }, undefined);
 expectRun('script cron 11:00 pe 27 nov nu porneste', {
   MODE: 'AUTO', WHEN: '2026-11-27 11:00', HOLD_JSON: 'none', EVENT: 'schedule',
