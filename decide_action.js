@@ -8,10 +8,10 @@
  * Aceeasi fereastra intoarce mereu aceeasi actiune, deci o rulare intarziata
  * sau repetata este idempotenta: nu inverseaza starea.
  *
- * Din 2026-11-27 (inclusiv), in fiecare zi:
- *   START doar in [18:30, 01:00); PAUSE in rest.
+ * Din 2026-12-03 (inclusiv), in fiecare zi:
+ *   START in [11:00, 14:00) si [18:30, 01:00); PAUSE in rest.
+ * 2026-11-27..2026-12-02: START doar in [18:30, 01:00).
  *   01:00 opreste. 00:00–00:59 raman pornite (fereastra de seara).
- *   Nu exista fereastra de dimineata.
  *
  * 2026-11-26 (doar ziua aceea): START in [11:00, 14:00) si [18:30, 01:00).
  * 2026-11-16..25 raman pornite toata ziua (programul de atunci).
@@ -113,6 +113,15 @@ function isSplitWindowDay(y, m, d) {
   return y === 2026 && m === 11 && d === 26;
 }
 
+/** Din 3 dec 2026: 11:00–14:00 si 18:30–01:00. Sarbatorile raman PAUSE. */
+function isTwoWindowDay(y, m, d) {
+  if (y > 2026) return true;
+  if (y < 2026) return false;
+  if (m > 12) return true;
+  if (m < 12) return false;
+  return d >= 3;
+}
+
 function isBlackFriday(p) {
   return stamp(p.year, p.month, p.day, p.hour, p.minute) >= BF_START
     && stamp(p.year, p.month, p.day, p.hour, p.minute) < BF_END;
@@ -154,6 +163,13 @@ function scheduleAction(p) {
   }
 
   if (isSplitWindowDay(y, m, d) && !weekendOverride) {
+    const inMorning = NOW >= SPLIT_AM_START_MIN && NOW < SPLIT_AM_END_MIN;
+    const inEvening = NOW >= EVENING_RESUME_MIN || NOW < PAUSE_AT_MIN;
+    if (inMorning || inEvening) return 'START';
+    return 'PAUSE';
+  }
+
+  if (isTwoWindowDay(y, m, d) && !weekendOverride) {
     const inMorning = NOW >= SPLIT_AM_START_MIN && NOW < SPLIT_AM_END_MIN;
     const inEvening = NOW >= EVENING_RESUME_MIN || NOW < PAUSE_AT_MIN;
     if (inMorning || inEvening) return 'START';
