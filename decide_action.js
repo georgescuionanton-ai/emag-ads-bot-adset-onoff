@@ -9,7 +9,7 @@
  * sau repetata este idempotenta: nu inverseaza starea.
  *
  * Din 2026-12-03 (inclusiv), in fiecare zi:
- *   START in [11:00, 14:00) si [18:30, 01:00); PAUSE in rest.
+ *   START in [11:00, 14:00) si [18:00, 01:00); PAUSE in rest.
  * 2026-11-27..2026-12-02: START doar in [18:30, 01:00).
  *   01:00 opreste. 00:00–00:59 raman pornite (fereastra de seara).
  *
@@ -17,14 +17,14 @@
  * 2026-11-16..25 raman pornite toata ziua (programul de atunci).
  *
  * Sarbatori, AUTO mereu PAUSE (fara START):
- *   [2026-12-21 01:00, 2026-12-27 18:30)
- *   [2027-01-01 01:00, 2027-01-05 18:30)
- *   27–31 dec seara e normal. 31 dec 18:30 porneste si 1 ian 01:00 opreste.
- *   Programul normal revine la 18:30 pe 5 ian 2027.
+ *   [2026-12-21 01:00, 2026-12-27 18:00)
+ *   [2027-01-01 01:00, 2027-01-05 18:00)
+ *   27–31 dec seara e normal. 31 dec 18:00 porneste si 1 ian 01:00 opreste.
+ *   Programul normal revine la 18:00 pe 5 ian 2027.
  *
  * Hold de buget (PAUSE_UNTIL_EVENING): daca holdDate este ziua curenta din
- * Bucuresti si ora este inainte de 18:30, rezultatul este PAUSE chiar daca
- * programul ar fi START. La 18:30 hold-ul expira si programul reia (START
+ * Bucuresti si ora este inainte de 18:00, rezultatul este PAUSE chiar daca
+ * programul ar fi START. La 18:00 hold-ul expira si programul reia (START
  * pana la 01:00). Hold-ul nu trece de miezul noptii: data de ieri nu blocheaza
  * ziua noua. Exceptia Black Friday are prioritate fata de hold.
  *
@@ -35,8 +35,8 @@
  * 1 si 2 dec 2026 anunturile raman pornite toata ziua. Orice AUTO care ar
  * face PAUSE in [2026-12-01 00:00, 2026-12-03 00:59] are skip=true.
  * Prima pauza dupa aceea este 2026-12-03 01:00. START in interval ramane.
- * Inainte de 18:30, un hold activ tine PAUSE, deci cron-ul nu porneste
- * anunturile. La 18:30 hold-ul expirat e sters si se porneste.
+ * Inainte de 18:00, un hold activ tine PAUSE, deci cron-ul nu porneste
+ * anunturile. La 18:00 hold-ul expirat e sters si se porneste.
  *
  * Inainte de 2026-11-16 (neschimbat):
  *   Fereastra larga 2026-11-02..05 si 2026-11-07..15:
@@ -52,8 +52,8 @@
 'use strict';
 
 // --- configurare usoara ---
-const DEFAULT_START_MIN = 18 * 60 + 30; // inainte de 16 nov 2026: 18:30 inclusiv
-const EVENING_RESUME_MIN = 18 * 60 + 30; // hold-ul de buget expira la 18:30; de atunci fereastra de seara
+const DEFAULT_START_MIN = 18 * 60 + 30; // 18:30 inclusiv: inainte de 16 nov, seara de 26 nov, 27 nov–2 dec
+const EVENING_RESUME_MIN = 18 * 60; // 18:00 inclusiv: hold-ul expira aici; din 3 dec 2026 fereastra de seara
 // Fereastra larga (doar pana la 15 nov 2026): [11:00, 14:00) si [19:00, 01:00)
 const WIDE_AM_START_MIN = 11 * 60;
 const WIDE_AM_END_MIN = 14 * 60;
@@ -73,10 +73,10 @@ const BF_END = stamp(2026, 11, 7, 1, 0);
 // 1–2 dec 2026 pornite toata ziua: nu opri pana la 3 dec 00:59 inclusiv.
 const DEC_ON_SKIP_FROM = stamp(2026, 12, 1, 0, 0);
 const DEC_ON_SKIP_TO = stamp(2026, 12, 3, 0, 59);
-// Sarbatori: mereu PAUSE. Capetele de seara (18:30) sunt exclusive.
+// Sarbatori: mereu PAUSE. Capetele de seara (18:00) sunt exclusive.
 const HOLIDAY_PAUSES = [
-  [stamp(2026, 12, 21, 1, 0), stamp(2026, 12, 27, 18, 30)],
-  [stamp(2027, 1, 1, 1, 0), stamp(2027, 1, 5, 18, 30)],
+  [stamp(2026, 12, 21, 1, 0), stamp(2026, 12, 27, 18, 0)],
+  [stamp(2027, 1, 1, 1, 0), stamp(2027, 1, 5, 18, 0)],
 ];
 
 // Pentru alta ora in weekend, decomenteaza:
@@ -113,7 +113,7 @@ function isSplitWindowDay(y, m, d) {
   return y === 2026 && m === 11 && d === 26;
 }
 
-/** Din 3 dec 2026: 11:00–14:00 si 18:30–01:00. Sarbatorile raman PAUSE. */
+/** Din 3 dec 2026: 11:00–14:00 si 18:00–01:00. Sarbatorile raman PAUSE. */
 function isTwoWindowDay(y, m, d) {
   if (y > 2026) return true;
   if (y < 2026) return false;
@@ -164,7 +164,7 @@ function scheduleAction(p) {
 
   if (isSplitWindowDay(y, m, d) && !weekendOverride) {
     const inMorning = NOW >= SPLIT_AM_START_MIN && NOW < SPLIT_AM_END_MIN;
-    const inEvening = NOW >= EVENING_RESUME_MIN || NOW < PAUSE_AT_MIN;
+    const inEvening = NOW >= DEFAULT_START_MIN || NOW < PAUSE_AT_MIN;
     if (inMorning || inEvening) return 'START';
     return 'PAUSE';
   }
@@ -182,8 +182,8 @@ function scheduleAction(p) {
 }
 
 /**
- * Hold-ul de buget forteaza PAUSE inainte de 18:30 in ziua lui.
- * Dupa 18:30, sau in alta zi, nu schimba actiunea.
+ * Hold-ul de buget forteaza PAUSE inainte de 18:00 in ziua lui.
+ * Dupa 18:00, sau in alta zi, nu schimba actiunea.
  */
 function applyHold(action, p, holdDate) {
   if (!holdDate) return action;
@@ -207,11 +207,11 @@ function decide(p, holdDate) {
  * Ce face o rulare (cron sau workflow_dispatch) cu hold-ul existent.
  *
  * persist=true inseamna ca trebuie scris un artifact nou:
- *   storedHoldDate = 'YYYY-MM-DD'  → hold pana la 18:30 in ziua aceea
+ *   storedHoldDate = 'YYYY-MM-DD'  → hold pana la 18:00 in ziua aceea
  *   storedHoldDate = null           → hold sters
  * persistRequired=true: daca scrierea esueaza, NU se comuta anunturile
  *   (START trebuie sa stearga hold-ul, PAUSE_UNTIL_EVENING trebuie sa-l puna).
- * La 18:30 stergerea din AUTO e best-effort: anunturile pornesc oricum.
+ * La 18:00 stergerea din AUTO e best-effort: anunturile pornesc oricum.
  *
  * @returns {{
  *   action: 'START'|'PAUSE',
@@ -236,7 +236,7 @@ function resolveDispatch(mode, parts, holdDate, eventName) {
       persistRequired: current !== null,
       storedHoldDate: null,
       note: current
-        ? 'START manual: sterg hold-ul, ca reluarea de la 18:30 sa nu mai tina pauza.'
+        ? 'START manual: sterg hold-ul, ca reluarea de la 18:00 sa nu mai tina pauza.'
         : null,
       skip: false,
     };
@@ -260,7 +260,7 @@ function resolveDispatch(mode, parts, holdDate, eventName) {
         persist: false,
         persistRequired: false,
         storedHoldDate: current,
-        note: 'Dupa 18:30, PAUSE_UNTIL_EVENING este o oprire punctuala: hold-ul de azi nu se seteaza, iar urmatorul cron din fereastra pornita poate reporni.',
+        note: 'Dupa 18:00, PAUSE_UNTIL_EVENING este o oprire punctuala: hold-ul de azi nu se seteaza, iar urmatorul cron din fereastra pornita poate reporni.',
         skip: false,
       };
     }
@@ -272,7 +272,7 @@ function resolveDispatch(mode, parts, holdDate, eventName) {
       storedHoldDate: today,
       note: already
         ? 'Hold-ul pentru azi este deja setat. Opresc (idempotent).'
-        : 'Hold pana la 18:30 Europe/Bucharest in ' + today + '. Cron-urile de dinainte de 18:30 nu pornesc.',
+        : 'Hold pana la 18:00 Europe/Bucharest in ' + today + '. Cron-urile de dinainte de 18:00 nu pornesc.',
       skip: false,
     };
   }
@@ -280,8 +280,8 @@ function resolveDispatch(mode, parts, holdDate, eventName) {
   const action = decide(parts, current);
   const stale = !!(current && (current < today || (current === today && !beforeEvening)));
   // 30 nov 2026, doar cron, inainte de 18:30: nu porni si nu opri.
-  // Expira la 18:30 in aceeasi zi. 1 decembrie nu intra aici.
-  if (eventName === 'schedule' && today === '2026-11-30' && beforeEvening) {
+  // Expira la 18:30 (DEFAULT_START_MIN), nu la 18:00. 1 decembrie nu intra aici.
+  if (eventName === 'schedule' && today === '2026-11-30' && minutesOf(parts) < DEFAULT_START_MIN) {
     return {
       action,
       persist: false,

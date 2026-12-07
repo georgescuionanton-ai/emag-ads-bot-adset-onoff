@@ -125,7 +125,7 @@ function writeHoldFile(storedHoldDate) {
   fs.mkdirSync(dir, { recursive: true });
   const doc = {
     holdDate: storedHoldDate,
-    until: '18:30',
+    until: '18:00',
     timezone: 'Europe/Bucharest',
     setAt: new Date().toISOString(),
   };

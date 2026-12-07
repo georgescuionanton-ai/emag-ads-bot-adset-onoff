@@ -6,47 +6,47 @@ name: eMAG Ads Auto Scheduler
 #
 # Program din 2026-12-03, in fiecare zi, Europe/Bucharest:
 #   ON  11:00 inclusiv → 14:00 exclusiv
-#   OFF 14:00 inclusiv → 18:30 exclusiv
-#   ON  18:30 inclusiv → 01:00 exclusiv (trece de miezul noptii)
+#   OFF 14:00 inclusiv → 18:00 exclusiv
+#   ON  18:00 inclusiv → 01:00 exclusiv (trece de miezul noptii)
 #   OFF 01:00 inclusiv → 11:00 exclusiv
-# Sarbatorile (21 dec 01:00–27 dec 18:30 si 1 ian 01:00–5 ian 18:30) raman
+# Sarbatorile (21 dec 01:00–27 dec 18:00 si 1 ian 01:00–5 ian 18:00) raman
 # mereu PAUSE, inclusiv la 11:00. 27 nov–2 dec raman doar seara, in decide_action.js.
 #
 # Decizia AUTO foloseste ora reala din Bucuresti, nu minutul din cron.
 # O rulare intarziata sau repetata este idempotenta.
 #
-# In jurul fiecarui prag (11:00 START, 14:00 PAUSE, 18:30 START, 01:00 PAUSE):
+# In jurul fiecarui prag (11:00 START, 14:00 PAUSE, 18:00 START, 01:00 PAUSE):
 #   ~50 si ~30 min inainte (la timp reafirma starea; intarziate, aterizeaza
 #   imediat dupa prag), ~8 min inainte, si doua rulari la cateva minute dupa.
 # Intre 01:00 si 09:17 sunt rezerve care reafirma PAUSE. De la 17:12 incep
-# rezervele pentru START-ul de la 18:30. Un hold de buget blocheaza
-# repornirea pana la 18:30.
+# rezervele pentru START-ul de la 18:00. Un hold de buget blocheaza
+# repornirea pana la 18:00.
 #
 # GitHub poate sa nu porneasca deloc un cron (s-a intamplat pe 28 nov 2026:
 # dupa 18:15 nu a mai aparut nicio rulare, desi 18:27–20:17 erau programate).
 # Decizia nu e de vina: o rulare care porneste aplica ora reala. Rezervele
 # de dupa 01:00 (01:33, 01:48, 02:40) prind pauza daca 01:07 si 01:18 sunt
 # sarite. Pentru START, rezervele tarzii sunt 21:40, 22:22 si 23:17; un
-# grup cazut intre 18:30 si 21:00 nu e acoperit decat de acele ore.
+# grup cazut intre 18:00 si 21:00 nu e acoperit decat de acele ore.
 #
 # START (manual sau din program) porneste doar allowlist-ul din targets.js.
 # "Imprimante others" si "Cartus_*" nu se pornesc niciodata. PAUSE le poate opri.
 #
 # Fus: fiecare cron are timezone Europe/Bucharest. In noiembrie RO este
 # UTC+2 (EET); vara UTC+3 (EEST). GitHub muta cron-ul la schimbarea orei.
-# Iarna (EET, UTC+2): 11:00=09:00Z, 14:00=12:00Z, 18:30=16:30Z, 01:00=23:00Z.
-# Vara (EEST, UTC+3): 11:00=08:00Z, 14:00=11:00Z, 18:30=15:30Z, 01:00=22:00Z.
+# Iarna (EET, UTC+2): 11:00=09:00Z, 14:00=12:00Z, 18:00=16:00Z, 01:00=23:00Z.
+# Vara (EEST, UTC+3): 11:00=08:00Z, 14:00=11:00Z, 18:00=15:00Z, 01:00=22:00Z.
 # Ora din cron ramane locala. La primavara, ora 03:00–03:59 nu exista;
 # nu programam nimic in ora 03. Decizia foloseste Intl Europe/Bucharest,
 # nu un offset fix.
 #
 # Run workflow — branch: main. Un singur input, "action":
-#   AUTO                 = dupa ora Bucuresti: pornit 11:00-14:00 si 18:30-01:00
+#   AUTO                 = dupa ora Bucuresti: pornit 11:00-14:00 si 18:00-01:00
 #   START                = porneste acum si sterge hold-ul de buget
 #   PAUSE                = opreste acum, FARA hold (urmatorul cron dintr-o fereastra pornita poate reporni)
-#   PAUSE_UNTIL_EVENING  = opreste si tine oprit pana la 18:30 RO azi
-# Pentru plafonul de buget, inainte de 18:30: action = PAUSE_UNTIL_EVENING.
-# Dupa 18:30 acelasi input este doar o oprire punctuala (nu seteaza hold).
+#   PAUSE_UNTIL_EVENING  = opreste si tine oprit pana la 18:00 RO azi
+# Pentru plafonul de buget, inainte de 18:00: action = PAUSE_UNTIL_EVENING.
+# Dupa 18:00 acelasi input este doar o oprire punctuala (nu seteaza hold).
 # Hold-ul este artifactul Actions "emag-hold", nu o variabila de repo.
 
 run-name: eMAG Ads ${{ github.event_name == 'workflow_dispatch' && inputs.action || 'AUTO' }}
@@ -54,8 +54,8 @@ run-name: eMAG Ads ${{ github.event_name == 'workflow_dispatch' && inputs.action
 on:
   schedule:
     # Orele de mai jos sunt Europe/Bucharest, nu UTC.
-    # Iarna (UTC+2): START 09:00Z, PAUSE 12:00Z, START 16:30Z, PAUSE 23:00Z.
-    # Vara (UTC+3): START 08:00Z, PAUSE 11:00Z, START 15:30Z, PAUSE 22:00Z.
+    # Iarna (UTC+2): START 09:00Z, PAUSE 12:00Z, START 16:00Z, PAUSE 23:00Z.
+    # Vara (UTC+3): START 08:00Z, PAUSE 11:00Z, START 15:00Z, PAUSE 22:00Z.
 
     # --- 01:00 RO PAUSE, apoi OFF pana la 11:00 ---
     - cron: '12,32,42,52 0 * * *'
@@ -83,22 +83,22 @@ on:
     - cron: '17 12 * * *'
       timezone: 'Europe/Bucharest'
 
-    # --- 14:00 RO PAUSE, OFF pana la 18:30 ---
+    # --- 14:00 RO PAUSE, OFF pana la 18:00 ---
     - cron: '12,32,42,52 13 * * *'
       timezone: 'Europe/Bucharest'
     - cron: '7,18 14 * * *'
       timezone: 'Europe/Bucharest'
     - cron: '22 15 * * *'
       timezone: 'Europe/Bucharest'
-    - cron: '17,47 16 * * *'
+    - cron: '17,42,47 16 * * *'
       timezone: 'Europe/Bucharest'
 
-    # --- 18:30 RO START: rezervele de la 17:xx prind pragul daca GitHub intarzie ---
-    - cron: '12,42,52 17 * * *'
+    # --- 18:00 RO START: rezervele de la 17:xx prind pragul daca GitHub intarzie ---
+    - cron: '12,22,38,47,57 17 * * *'
       timezone: 'Europe/Bucharest'
 
-    # --- 18:30 RO START, ON pana la 01:00 (si reluare dupa hold) ---
-    - cron: '8,17,27,37,48 18 * * *'
+    # --- 18:00 RO START, ON pana la 01:00 (si reluare dupa hold) ---
+    - cron: '7,18 18 * * *'
       timezone: 'Europe/Bucharest'
     - cron: '12,47 19 * * *'
       timezone: 'Europe/Bucharest'
@@ -115,10 +115,10 @@ on:
     inputs:
       action:
         description: >
-          AUTO = dupa ora Bucuresti: pornit 11:00-14:00 si 18:30-01:00, oprit in rest.
+          AUTO = dupa ora Bucuresti: pornit 11:00-14:00 si 18:00-01:00, oprit in rest.
           START = porneste acum si sterge hold-ul.
           PAUSE = opreste acum, fara hold (urmatorul cron dintr-o fereastra pornita poate reporni).
-          PAUSE_UNTIL_EVENING = opreste si tine oprit pana la 18:30 azi (plafon de buget; de folosit inainte de 18:30).
+          PAUSE_UNTIL_EVENING = opreste si tine oprit pana la 18:00 azi (plafon de buget; de folosit inainte de 18:00).
         type: choice
         options:
           - AUTO
@@ -152,7 +152,7 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Decide actiunea si pregateste hold-ul pana la 18:30
+      - name: Decide actiunea si pregateste hold-ul pana la 18:00
         id: act
         env:
           TZ: Europe/Bucharest

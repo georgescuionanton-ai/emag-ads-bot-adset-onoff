@@ -1,4 +1,4 @@
-// Campaniile raman aceleasi. START (inclusiv reluarea de la 18:30) porneste
+// Campaniile raman aceleasi. START (inclusiv reluarea de la 18:00) porneste
 // DOAR ad set-urile din START_ALLOWLIST. PAUSE / STOP le opreste pe acestea
 // si poate opri si grupurile excluse ("Imprimante others", "Cartus_*"),
 // dar nu le porneste niciodata.
